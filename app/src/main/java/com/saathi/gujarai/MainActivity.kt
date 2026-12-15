@@ -109,7 +109,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         avatarPanel.addView(avatarPhoto, LinearLayout.LayoutParams(104, 104))
         val avatarText = TextView(this).apply {
-            text = "સાથી અહીં છે!\\nગુજરાતીમાં વાત કરો.\\nઅવતારનો ફોટો પસંદ કરી શકો છો."
+            text = "સાથી અહીં છે!\nગુજરાતીમાં વાત કરો.\nઅવતારનો ફોટો પસંદ કરી શકો છો."
             textSize = 16f
             setTextColor(Color.rgb(30, 55, 95))
             setTypeface(null, Typeface.BOLD)
