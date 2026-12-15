@@ -31,6 +31,9 @@ jobs:
       - name: Check Worker JavaScript syntax
         run: node --check cloudflare-worker/src/index.js
 
+      - name: Run Worker unit tests
+        run: node --test cloudflare-worker/src/index.test.js
+
       - name: Validate Wrangler configuration without deploying
         working-directory: cloudflare-worker
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.toml
