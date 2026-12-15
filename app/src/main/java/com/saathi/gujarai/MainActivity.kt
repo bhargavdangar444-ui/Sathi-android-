@@ -72,7 +72,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 15f
             contentDescription = "એપ્લિકેશનની સ્થિતિ"
             setPadding(0, 4, 0, 12)
-            liveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         root.addView(status, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val scroll = ScrollView(this).apply {
@@ -84,7 +84,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextIsSelectable(true)
             contentDescription = "વાતચીતના બધા સંદેશા"
             setPadding(0, 16, 0, 20)
-            liveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         scroll.addView(transcript)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
