@@ -1,0 +1,36 @@
+name: Validate SAATHI AI Worker
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "cloudflare-worker/**"
+      - ".github/workflows/validate-saathi-worker.yml"
+  pull_request:
+    paths:
+      - "cloudflare-worker/**"
+      - ".github/workflows/validate-saathi-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check Worker JavaScript syntax
+        run: node --check cloudflare-worker/src/index.js
+
+      - name: Validate Wrangler configuration without deploying
+        working-directory: cloudflare-worker
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.toml
