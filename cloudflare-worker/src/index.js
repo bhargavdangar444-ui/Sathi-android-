@@ -3,6 +3,7 @@ const MAX_MESSAGE_CHARS = 4000;
 const MAX_HISTORY_ITEMS = 12;
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 8;
+const MAX_TRACKED_IPS = 2000;
 
 // Best-effort per-isolate throttle. This is not a substitute for platform-level
 // rate limiting; it only reduces accidental bursts in a small prototype.
@@ -14,17 +15,21 @@ function json(data, status = 200) {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
-      "access-control-allow-origin": "*",
-      "access-control-allow-methods": "GET, POST, OPTIONS",
-      "access-control-allow-headers": "Content-Type",
     },
   });
 }
 
 function allowedByLocalThrottle(ip) {
   const now = Date.now();
+  for (const [key, bucket] of requestBuckets) {
+    if (now - bucket.startedAt >= WINDOW_MS) requestBuckets.delete(key);
+  }
   const old = requestBuckets.get(ip);
-  if (!old || now - old.startedAt >= WINDOW_MS) {
+  if (!old) {
+    if (requestBuckets.size >= MAX_TRACKED_IPS) {
+      const oldestKey = requestBuckets.keys().next().value;
+      if (oldestKey !== undefined) requestBuckets.delete(oldestKey);
+    }
     requestBuckets.set(ip, { startedAt: now, count: 1 });
     return true;
   }
@@ -37,7 +42,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    if (request.method === "OPTIONS") return json({ ok: true });
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, ai_configured: Boolean(env.AI) });
     }
