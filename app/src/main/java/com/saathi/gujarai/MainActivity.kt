@@ -18,6 +18,13 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.ImageView
+import android.widget.VideoView
+import android.net.Uri
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.widget.Toast
 import java.util.Locale
 import java.net.HttpURLConnection
@@ -35,6 +42,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var transcript: TextView
     private lateinit var input: EditText
     private lateinit var status: TextView
+    private lateinit var avatarPhoto: ImageView
+    private val requestPhoto = 503
+    private val requestVideo = 504
     private var tts: TextToSpeech? = null
     private var lastReply: String = ""
     private val requestAudio = 501
@@ -75,6 +85,41 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         root.addView(status, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val avatarPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(14, 14, 14, 14)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(235, 243, 255))
+                cornerRadius = 22f
+            }
+            contentDescription = "સાથીનો અવતાર અને મીડિયા સુવિધાઓ"
+        }
+        avatarPhoto = ImageView(this).apply {
+            setImageResource(android.R.drawable.sym_def_app_icon)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "સાથીનો હાલનો પ્રોફાઇલ ફોટો. ફોટો પસંદ કરવા માટે નીચેનું બટન વાપરો."
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = 100f
+                setStroke(3, Color.rgb(75, 130, 230))
+            }
+            clipToOutline = true
+        }
+        avatarPanel.addView(avatarPhoto, LinearLayout.LayoutParams(104, 104))
+        val avatarText = TextView(this).apply {
+            text = "સાથી અહીં છે!\\nગુજરાતીમાં વાત કરો.\\nઅવતારનો ફોટો પસંદ કરી શકો છો."
+            textSize = 16f
+            setTextColor(Color.rgb(30, 55, 95))
+            setTypeface(null, Typeface.BOLD)
+            setPadding(16, 0, 0, 0)
+            contentDescription = "સાથી અહીં છે. ગુજરાતી વાતચીત અને અવતાર ફોટો પસંદ કરવાની સુવિધા."
+        }
+        avatarPanel.addView(avatarText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(avatarPanel, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addButton(root, "અવતાર માટે ફોટો પસંદ કરો", "ફોનમાંથી સાથીના અવતાર માટે ફોટો પસંદ કરો") { choosePhoto() }
+        addButton(root, "વીડિયો પસંદ કરીને જુઓ", "ફોનમાંથી વીડિયો પસંદ કરીને ચલાવો") { chooseVideo() }
         val scroll = ScrollView(this).apply {
             isFocusable = true
             contentDescription = "વાતચીત વાંચવાનો વિસ્તાર"
@@ -125,6 +170,50 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)
+
+
+    private fun choosePhoto() {
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = "image/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
+        }
+        try {
+            startActivityForResult(Intent.createChooser(intent, "અવતાર માટે ફોટો પસંદ કરો"), requestPhoto)
+        } catch (_: Exception) {
+            announce("ફોટો પસંદ કરવાની એપ ઉપલબ્ધ નથી.")
+        }
+    }
+
+    private fun chooseVideo() {
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = "video/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
+        }
+        try {
+            startActivityForResult(Intent.createChooser(intent, "વીડિયો પસંદ કરો"), requestVideo)
+        } catch (_: Exception) {
+            announce("વીડિયો પસંદ કરવાની એપ ઉપલબ્ધ નથી.")
+        }
+    }
+
+    private fun playSelectedVideo(uri: Uri) {
+        val video = VideoView(this)
+        video.setVideoURI(uri)
+        val holder = FrameLayout(this).apply {
+            setPadding(12, 12, 12, 12)
+            addView(video, FrameLayout.LayoutParams(-1, -1))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("તમારો પસંદ કરેલો વીડિયો")
+            .setView(holder)
+            .setNegativeButton("બંધ કરો") { _, _ -> video.stopPlayback() }
+            .create()
+        dialog.setOnDismissListener { video.stopPlayback() }
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92).toInt(), (resources.displayMetrics.heightPixels * 0.65).toInt())
+        video.start()
+        announce("વીડિયો શરૂ થયો.")
+    }
 
     private fun sendMessage() {
         if (waitingForAi) {
@@ -360,6 +449,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     sendMessage()
                 } else announce("તમારો અવાજ ઓળખી શકાયો નથી. ફરી પ્રયાસ કરો.")
             } else announce("અવાજ ઓળખવાની પ્રક્રિયા પૂર્ણ થઈ નથી. ફરી માઇક્રોફોન દબાવી પ્રયાસ કરો.")
+        } else if (requestCode == requestPhoto && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri != null) {
+                try {
+                    contentResolver.openInputStream(uri).use { stream ->
+                        val bitmap = BitmapFactory.decodeStream(stream)
+                        if (bitmap != null) {
+                            avatarPhoto.setImageBitmap(bitmap)
+                            avatarPhoto.contentDescription = "પસંદ કરેલો અવતાર ફોટો"
+                            announce("અવતારનો ફોટો પસંદ થયો.")
+                        } else announce("આ ફોટો ખોલી શકાયો નથી.")
+                    }
+                } catch (_: Exception) {
+                    announce("ફોટો ખોલવામાં સમસ્યા આવી.")
+                }
+            }
+        } else if (requestCode == requestVideo && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri != null) playSelectedVideo(uri)
         }
     }
 
