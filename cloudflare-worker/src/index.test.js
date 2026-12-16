@@ -73,3 +73,26 @@ test("chat calls the configured Gujarati model and returns its reply", async () 
   assert.equal(receivedMessages.at(-1).content, "નમસ્તે");
   assert.equal(receivedMessages[0].role, "system");
 });
+
+
+test("chat rejects oversized bodies even when content-length is absent", async () => {
+  const response = await worker.fetch(makeRequest("/chat", {
+    method: "POST",
+    body: JSON.stringify({ message: "નમસ્તે", padding: "x".repeat(65_000) }),
+    ip: "198.51.100.99",
+  }), { AI: { run: async () => ({ response: "should not run" }) } });
+  assert.equal(response.status, 413);
+  assert.deepEqual(await response.json(), { error: "Request too large" });
+});
+
+test("chat converts model failures into a safe Gujarati error", async () => {
+  const response = await worker.fetch(makeRequest("/chat", {
+    method: "POST",
+    body: JSON.stringify({ message: "નમસ્તે" }),
+    ip: "198.51.100.98",
+  }), { AI: { run: async () => { throw new Error("private provider detail"); } } });
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), {
+    error: "AI સેવા અત્યારે જવાબ આપી શકતી નથી. થોડી વાર પછી ફરી પ્રયાસ કરો.",
+  });
+});
