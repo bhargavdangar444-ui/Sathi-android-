@@ -5,6 +5,17 @@ import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.MediaRecorder
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Environment
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -23,6 +34,10 @@ class MainActivity : Activity() {
     private val noteNames = listOf("સા", "કોમળ રે", "રે", "કોમળ ગ", "ગ", "મ", "તીવ્ર મ", "પ", "કોમળ ધ", "ધ", "કોમળ નિ", "નિ", "સા′")
     private val semitones = intArrayOf(0,1,2,3,4,5,6,7,8,9,10,11,12)
     private val activeTracks = mutableListOf<AudioTrack>()
+    private var recorder: MediaRecorder? = null
+    private var latestRecording: File? = null
+    private lateinit var recordingStatus: TextView
+    private val recordPermissionRequest = 701
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,6 +116,43 @@ class MainActivity : Activity() {
             setOnClickListener { stopAll() }
         }
         root.addView(stop, LinearLayout.LayoutParams(-1, 58))
+
+        val recorderTitle = TextView(this).apply {
+            text = "સાઉન્ડ સેમ્પલ રેકોર્ડર"
+            textSize = 21f
+            setTextColor(Color.rgb(75, 42, 20))
+            setPadding(0, 18, 0, 4)
+            contentDescription = "સાઉન્ડ સેમ્પલ રેકોર્ડર"
+        }
+        root.addView(recorderTitle)
+        recordingStatus = TextView(this).apply {
+            text = "હાર્મોનિયમનો અવાજ રેકોર્ડ કરવા તૈયાર"
+            textSize = 15f
+            setTextColor(Color.DKGRAY)
+            setPadding(0, 4, 0, 6)
+            contentDescription = text
+        }
+        root.addView(recordingStatus)
+        val recordRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val recordButton = Button(this).apply {
+            text = "● રેકોર્ડ કરો"
+            contentDescription = "ઓડિયો રેકોર્ડિંગ શરૂ કરો"
+            setOnClickListener { beginRecording() }
+        }
+        val finishButton = Button(this).apply {
+            text = "રેકોર્ડિંગ બંધ"
+            contentDescription = "રેકોર્ડિંગ બંધ કરીને સેવ કરો"
+            setOnClickListener { finishRecording() }
+        }
+        recordRow.addView(recordButton, LinearLayout.LayoutParams(0, 58, 1f))
+        recordRow.addView(finishButton, LinearLayout.LayoutParams(0, 58, 1f))
+        root.addView(recordRow)
+        val shareButton = Button(this).apply {
+            text = "સેમ્પલ શેર કરો"
+            contentDescription = "સેવ કરેલી ઓડિયો ફાઇલ શેર કરો"
+            setOnClickListener { shareRecording() }
+        }
+        root.addView(shareButton, LinearLayout.LayoutParams(-1, 54))
         setContentView(root)
     }
 
@@ -108,6 +160,89 @@ class MainActivity : Activity() {
     private fun updateOctave(view: TextView) {
         octaveText = view
         view.text = "હાલનું સપ્તક: " + when (octave) { 3 -> "મન્દ્ર"; 5 -> "તાર"; else -> "મધ્ય" }
+    }
+
+    private fun beginRecording() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), recordPermissionRequest)
+            return
+        }
+        startRecordingNow()
+    }
+
+    private fun startRecordingNow() {
+        if (recorder != null) return
+        try {
+            val folder = getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: filesDir
+            if (!folder.exists()) folder.mkdirs()
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val file = File(folder, "Harmonium_Sample_$stamp.m4a")
+            val newRecorder = if (android.os.Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
+            newRecorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            newRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            newRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            newRecorder.setAudioEncodingBitRate(128000)
+            newRecorder.setAudioSamplingRate(44100)
+            newRecorder.setOutputFile(file.absolutePath)
+            newRecorder.prepare()
+            newRecorder.start()
+            recorder = newRecorder
+            latestRecording = file
+            recordingStatus.text = "રેકોર્ડિંગ ચાલુ છે. સ્વર વગાડો."
+            recordingStatus.contentDescription = recordingStatus.text
+        } catch (e: Exception) {
+            try { recorder?.release() } catch (_: Exception) {}
+            recorder = null
+            recordingStatus.text = "રેકોર્ડિંગ શરૂ થઈ શક્યું નથી."
+            Toast.makeText(this, "માઇક્રોફોન તપાસો અને ફરી પ્રયાસ કરો.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun finishRecording() {
+        val current = recorder
+        if (current == null) {
+            Toast.makeText(this, "હાલમાં રેકોર્ડિંગ ચાલુ નથી.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            current.stop()
+            recordingStatus.text = "સેમ્પલ સેવ થઈ ગયું છે. હવે શેર કરી શકો છો."
+            recordingStatus.contentDescription = recordingStatus.text
+            Toast.makeText(this, "ઓડિયો સેમ્પલ સેવ થયું.", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            recordingStatus.text = "રેકોર્ડિંગ સાચવી શકાયું નથી. ફરી રેકોર્ડ કરો."
+        } finally {
+            current.release()
+            recorder = null
+        }
+    }
+
+    private fun shareRecording() {
+        val file = latestRecording
+        if (file == null || !file.exists() || file.length() == 0L) {
+            Toast.makeText(this, "પહેલા સેમ્પલ રેકોર્ડ કરીને બંધ કરો.", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            val uri: Uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "audio/mp4"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, "ઓડિયો સેમ્પલ ક્યાં શેર કરવો?"))
+        } catch (_: Exception) {
+            Toast.makeText(this, "શેરિંગ શરૂ થઈ શક્યું નથી.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == recordPermissionRequest && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startRecordingNow()
+        } else if (requestCode == recordPermissionRequest) {
+            Toast.makeText(this, "રેકોર્ડિંગ માટે માઇક્રોફોનની પરવાનગી જરૂરી છે.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun updateModeButtons(row: LinearLayout) {
@@ -168,5 +303,11 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onDestroy() { stopAll(); super.onDestroy() }
+    override fun onDestroy() {
+        try { recorder?.stop() } catch (_: Exception) {}
+        try { recorder?.release() } catch (_: Exception) {}
+        recorder = null
+        stopAll()
+        super.onDestroy()
+    }
 }
