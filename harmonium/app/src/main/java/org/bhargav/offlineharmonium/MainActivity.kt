@@ -70,7 +70,7 @@ class MainActivity : Activity() {
         octaveRow.addView(lower, LinearLayout.LayoutParams(0, 54, 1f))
         octaveRow.addView(higher, LinearLayout.LayoutParams(0, 54, 1f))
         root.addView(octaveRow)
-        val octaveText = TextView(this).apply { text = "હાલનું સપ્તક: મધ્ય"; textSize = 16f; gravity = Gravity.CENTER; setTextColor(Color.BLACK) }
+        octaveText = TextView(this).apply { text = "હાલનું સપ્તક: મધ્ય"; textSize = 16f; gravity = Gravity.CENTER; setTextColor(Color.BLACK) }
         root.addView(octaveText)
         val instruction = TextView(this).apply {
             text = "સ્વર વગાડવા માટે નીચેની કી દબાવો"
