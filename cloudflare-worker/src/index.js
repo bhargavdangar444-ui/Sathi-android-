@@ -1,5 +1,6 @@
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 const MAX_MESSAGE_CHARS = 4000;
+const MAX_REQUEST_BYTES = 64_000;
 const MAX_HISTORY_ITEMS = 12;
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 8;
@@ -56,11 +57,15 @@ export default {
     }
 
     const declaredLength = Number(request.headers.get("content-length") || "0");
-    if (declaredLength > 24_000) return json({ error: "Request too large" }, 413);
+    if (declaredLength > MAX_REQUEST_BYTES) return json({ error: "Request too large" }, 413);
 
     let body;
     try {
-      body = await request.json();
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+        return json({ error: "Request too large" }, 413);
+      }
+      body = JSON.parse(rawBody);
     } catch {
       return json({ error: "Invalid JSON" }, 400);
     }
