@@ -60,6 +60,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
         buildScreen()
+        loadSavedAvatar()
         append("સાથી", "નમસ્તે! હું સાથી છું. તમે લખીને અથવા માઇક્રોફોનથી ગુજરાતી વાત કરી શકો છો.")
         status.text = "તૈયાર છું. વાત શરૂ કરો."
     }
@@ -171,6 +172,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)
 
+
+    private fun loadSavedAvatar() {
+        val saved = prefs.getString("avatar_photo_uri", null) ?: return
+        try {
+            avatarPhoto.setImageURI(Uri.parse(saved))
+            avatarPhoto.contentDescription = "પહેલાં પસંદ કરેલો સાથીનો અવતાર ફોટો"
+        } catch (_: Exception) {
+            prefs.edit().remove("avatar_photo_uri").apply()
+            announce("જૂનો અવતાર ફોટો ઉપલબ્ધ નથી. નવો ફોટો પસંદ કરો.")
+        }
+    }
 
     private fun choosePhoto() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
@@ -453,6 +465,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val uri = data?.data
             if (uri != null) {
                 try {
+                    try {
+                        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } catch (_: Exception) {
+                        // Some document providers do not offer persistable permissions.
+                    }
+                    prefs.edit().putString("avatar_photo_uri", uri.toString()).apply()
                     contentResolver.openInputStream(uri).use { stream ->
                         val bitmap = BitmapFactory.decodeStream(stream)
                         if (bitmap != null) {
